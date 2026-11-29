@@ -38,7 +38,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 - Fixed rain bloom fog still applies when player camera is not in air;
 - Fixed unstable screen space reflection hit length when ray starts too close to camera;
 - Fixed held directional light level calculation affect terrain block light level;
-- Fixed water fog being bright after enable `Experimental > Underground mode`;
+- Fixed water fog being bright after enable `Experimental > Underground mode` or in the end;
 - Fixed solid reflection won't occluded by cloud;
 
 ## [1.2.0] - 2026-09-26
