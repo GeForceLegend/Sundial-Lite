@@ -230,7 +230,7 @@ const float shadowDistance = 120.0; // [80.0 120.0 160.0 200.0 240.0 280.0 320.0
         vec4 sampleCoord = originCoord + noise.x * stepSize;
         sampleCoord.zw -= 2e-7;
 
-        float maximumThickness = 0.0005 * viewLength + 0.03 * handOffset;
+        float maximumThickness = 0.0005 * viewLength + 0.03 * handOffset * float(absorption > 1.0);
         float maximumThicknessLod = 0.5 * viewLength;
         sampleCoord.zw -= vec2(maximumThickness, maximumThicknessLod);
 

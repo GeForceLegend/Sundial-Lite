@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 - Fixed held directional light level calculation affect terrain block light level;
 - Fixed water fog being bright after enable `Experimental > Underground mode` or in the end;
 - Fixed solid reflection won't occluded by cloud;
+- Fixed screen space shadow on held items that using subsurface scattering;
 
 ## [1.2.0] - 2026-09-26
 
