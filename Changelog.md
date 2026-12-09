@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 
 ### Added
 
-- Added unverified support for 26.4 icicle and ice crystal;
+- Added support for 26.4 icicle and ice crystal;
 - Added `Reflection > Screen space reflection edge fade`, disabled by default;
 
 ### Changed
