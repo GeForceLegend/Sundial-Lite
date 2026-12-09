@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-09
+
 ### Added
 
 - Added support for 26.4 icicle and ice crystal;
