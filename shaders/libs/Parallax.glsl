@@ -105,6 +105,20 @@ mat3 calcTbnMatrix(vec2 dCoordDX, vec2 dCoordDY, vec3 position, out vec2 texture
         return sh;
     }
 
+    vec4 heightGather(sampler2D normalSampler, ivec2 texel, ivec2 tileSize, ivec2 maxTexel) {
+        ivec2 texel00 = texel;
+        ivec2 texel11 = texel + ivec2(1);
+        texel11 -= ivec2(greaterThanEqual(texel11, maxTexel)) * tileSize;
+        vec4 sh = vec4(
+            texelFetch(normalSampler, ivec2(texel00.x, texel11.y), 0).a,
+            texelFetch(normalSampler, texel11, 0).a,
+            texelFetch(normalSampler, ivec2(texel11.x, texel00.y), 0).a,
+            texelFetch(normalSampler, texel00, 0).a
+        );
+        sh += clamp(1.0 - sh * 1e+10, vec4(0.0), vec4(1.0));
+        return sh;
+    }
+
     float bilinearHeightSample(sampler2D normalSampler, vec2 coord, vec4 coordRange, vec2 quadTexelSize, vec2 normalTexSize) {
         vec2 coord00 = clampCoordRange(coord - quadTexelSize, coordRange) * normalTexSize;
         vec4 sh = heightGather(normalSampler, coord, coord00, coordRange, quadTexelSize, normalTexSize);
@@ -198,6 +212,94 @@ mat3 calcTbnMatrix(vec2 dCoordDX, vec2 dCoordDY, vec3 position, out vec2 texture
                 }
             }
             parallaxCoord = (sampleTexel + basicTexel + vec2(0.5)) * albedoTexelSize;
+        }
+        return parallaxCoord;
+    }
+
+    vec2 voxelSmoothParallax(
+        vec2 coord, vec3 viewPos, mat3 tbnMatrix, vec2 textureScale, vec2 albedoTexSize, vec2 albedoTexelSize, vec4 coordRange,
+        inout vec3 parallaxTexNormal, inout float parallaxOffset
+    ) {
+        vec2 parallaxCoord = coord;
+        parallaxOffset = 0.0;
+        coord = coord * albedoTexSize + smoothParallaxOffset * 0.5 - 0.5;
+
+        ivec2 basicTexel = ivec2(round(coordRange.xy * albedoTexSize));
+        ivec2 tileSize = ivec2(round(coordRange.zw * albedoTexSize));
+        ivec2 maxTexel = basicTexel + tileSize;
+        ivec2 sampleTexel = ivec2(floor(coord));
+        sampleTexel -= basicTexel;
+        sampleTexel = sampleTexel % tileSize;
+        vec4 heights = heightGather(normals, sampleTexel + basicTexel, tileSize, maxTexel);
+
+        if (any(lessThan(heights, vec4(1.0)))) {
+            vec3 stepDir = viewPos * tbnMatrix;
+            stepDir.xy *= textureScale;
+            stepDir.xy *= PARALLAX_DEPTH * albedoTexSize * 0.2;
+            stepDir = normalize(stepDir);
+
+            vec2 origin = coord - floor(coord);
+            vec2 stepLength = abs(1.0 / stepDir.xy);
+            ivec2 dirSigned = (floatBitsToInt(stepDir.xy) >> 31) * 2 + 1;
+            vec2 nextLength = (dirSigned * (0.5 - origin) + 0.5) * stepLength;
+            float minLength = 0.0;
+
+            for (int i = 0; i < PARALLAX_QUALITY; i++) {
+                // origin = vec3(a, b, c);
+                // direction = vec3(d, e, f)
+                //                w  z  x  y
+                // heights = vec4(g, h, i, j);
+
+                // mix(mix(g, h, x), mix(i, j, x), y)
+                // mix(g + (h - g) * x, i + (j - i) * x, y)
+
+                // g + (h - g) * x + (i - g + (j - i - h + g) * x) * y = z
+                // (h - g) * x + (i - g) * y + (j - i - h + g) * x * y + g = z
+
+                // mx + ny + kxy + l = z
+                // p = vec3(a + rd, b + re, c + rf);
+
+                // m*(a + rd) + n*(b + re) + k*(a + rd)*(b + re) + l = c + rf
+                // m*a + dm*r + n*b + en*r + k*(ab + are + rdb + rdre) + l - c - rf = 0
+
+                // m*a + dm*r + n*b + en*r + k*ab + kare + krdb + krdre + l - c - rf = 0
+                // kder^2 + dm*r + en*r + kare + krdb - rf + k*ab + m*a + n*b + l - c = 0
+                // (kde)r^2 + (dm+en+kae+kdb-f)*r + k*ab + m*a + n*b + l - c = 0
+                vec4 surface = vec4(heights.z - heights.w, heights.x - heights.w, heights.y - heights.x - heights.z + heights.w, heights.w);
+                vec3 hitCheck = vec3(
+                    surface.z * stepDir.x * stepDir.y,
+                    stepDir.x * surface.x + stepDir.y * surface.y + surface.z * (origin.x * stepDir.y + origin.y * stepDir.x) - stepDir.z,
+                    surface.z * origin.x * origin.y + surface.x * origin.x + surface.y * origin.y + surface.w - 1.0
+                );
+                float rayLength = min(nextLength.x, nextLength.y);
+                if (abs(surface.z) < 1e-4) {
+                    float possibleHit = -hitCheck.z / hitCheck.y - minLength;
+                    if (floatBitsToUint(possibleHit) < floatBitsToUint(rayLength - minLength)) {
+                        minLength = possibleHit + minLength;
+                        break;
+                    }
+                } else {
+                    float delta = hitCheck.y * hitCheck.y - 4.0 * hitCheck.x * hitCheck.z;
+                    if (delta > 0.0) {
+                        vec2 possibleHit = (sqrt(delta) * vec2(1.0, -1.0) - hitCheck.y) / (2.0 * hitCheck.x) - minLength;
+                        uint hitLength = min(floatBitsToUint(possibleHit.x), floatBitsToUint(possibleHit.y));
+                        if (hitLength < floatBitsToUint(rayLength - minLength)) {
+                            minLength = uintBitsToFloat(hitLength) + minLength;
+                            break;
+                        }
+                    }
+                }
+                ivec2 nextPixel = (floatBitsToInt(vec2(rayLength) - nextLength) >> 31) + 1;
+                nextLength += nextPixel * stepLength;
+                sampleTexel += nextPixel * dirSigned;
+                sampleTexel = sampleTexel % tileSize;
+                heights = heightGather(normals, sampleTexel + basicTexel, tileSize, maxTexel);
+                origin -= nextPixel * dirSigned;
+                minLength = rayLength;
+            }
+            parallaxOffset = -stepDir.z * minLength;
+            // parallaxTexNormal = vec3(0.0, 0.0, 1.0);
+            parallaxCoord += minLength * stepDir.xy * albedoTexelSize;
         }
         return parallaxCoord;
     }
