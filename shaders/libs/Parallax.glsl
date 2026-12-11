@@ -217,8 +217,8 @@ mat3 calcTbnMatrix(vec2 dCoordDX, vec2 dCoordDY, vec3 position, out vec2 texture
     }
 
     vec2 voxelSmoothParallax(
-        vec2 coord, vec3 viewPos, mat3 tbnMatrix, vec2 textureScale, vec2 albedoTexSize, vec2 albedoTexelSize, vec4 coordRange,
-        inout vec3 parallaxTexNormal, inout float parallaxOffset
+        vec2 coord, vec3 viewPos, mat3 tbnMatrix, vec2 textureScale, vec2 albedoTexSize, vec2 albedoTexelSize, vec4 coordRange, vec2 quadSize,
+        inout float parallaxOffset
     ) {
         vec2 parallaxCoord = coord;
         parallaxOffset = 0.0;
@@ -272,7 +272,7 @@ mat3 calcTbnMatrix(vec2 dCoordDX, vec2 dCoordDY, vec3 position, out vec2 texture
                     surface.z * origin.x * origin.y + surface.x * origin.x + surface.y * origin.y + surface.w - 1.0
                 );
                 float rayLength = min(nextLength.x, nextLength.y);
-                if (abs(surface.z) < 1e-4) {
+                if (abs(hitCheck.x) < 1e-3) {
                     float possibleHit = -hitCheck.z / hitCheck.y - minLength;
                     if (floatBitsToUint(possibleHit) < floatBitsToUint(rayLength - minLength)) {
                         minLength = possibleHit + minLength;
@@ -298,8 +298,8 @@ mat3 calcTbnMatrix(vec2 dCoordDX, vec2 dCoordDY, vec3 position, out vec2 texture
                 minLength = rayLength;
             }
             parallaxOffset = -stepDir.z * minLength;
-            // parallaxTexNormal = vec3(0.0, 0.0, 1.0);
             parallaxCoord += minLength * stepDir.xy * albedoTexelSize;
+            parallaxCoord.st = clampCoordRange((parallaxCoord.st - coordRange.xy) * quadSize, coordRange);
         }
         return parallaxCoord;
     }

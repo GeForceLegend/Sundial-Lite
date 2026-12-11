@@ -68,7 +68,7 @@ void main() {
         {
             #ifdef VOXEL_PARALLAX
                 #ifdef SMOOTH_PARALLAX
-                    texcoord = voxelSmoothParallax(texcoord, viewPos, tbnMatrix, textureScale, albedoTexSize, albedoTexelSize, fixedCoordRange, parallaxTexNormal, parallaxOffset);
+                    texcoord = voxelSmoothParallax(texcoord, viewPos, tbnMatrix, textureScale, albedoTexSize, albedoTexelSize, fixedCoordRange, quadSize, parallaxOffset);
                 #else
                     texcoord = voxelParallax(texcoord, viewPos, tbnMatrix, textureScale, albedoTexSize, albedoTexelSize, fixedCoordRange, parallaxTexNormal, parallaxOffset);
                 #endif
@@ -202,9 +202,9 @@ void main() {
 
     vec2 quadTexelSize = albedoTexelSize * quadSize;
     #ifdef PARALLAX
-        #if (defined VOXEL_PARALLAX) || (defined PARALLAX_BASED_NORMAL)
+        #if (defined VOXEL_PARALLAX && !defined SMOOTH_PARALLAX) || (defined PARALLAX_BASED_NORMAL)
             if (rawData.parallaxOffset > 0.0
-                #ifdef VOXEL_PARALLAX
+                #if defined VOXEL_PARALLAX && !defined SMOOTH_PARALLAX
                     && parallaxTexNormal.z < 0.5
                 #endif
             ) {
