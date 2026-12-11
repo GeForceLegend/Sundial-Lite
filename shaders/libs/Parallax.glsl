@@ -13,7 +13,7 @@ vec2 clampCoordRange(vec2 coord, vec4 coordRange) {
     return coordRange.xy + fract(coord) * coordRange.zw;
 }
 
-vec3 anisotropicOffsetLod(vec2 albedoTexSize, vec2 atlasTexelSize, vec2 texGradX, vec2 texGradY, vec2 quadSize) {
+vec3 anisotropicOffsetLod(vec2 albedoTexSize, vec2 albedoTexelSize, vec2 texGradX, vec2 texGradY, vec2 quadSize) {
     //https://www.shadertoy.com/view/4lXfzn
     mat2 qd = inverse(mat2(texGradX * albedoTexSize, texGradY * albedoTexSize));
     qd = transpose(qd) * qd;
@@ -29,7 +29,7 @@ vec3 anisotropicOffsetLod(vec2 albedoTexSize, vec2 atlasTexelSize, vec2 texGradX
 
     vec2 A = vec2(qd[0][1], V - qd[0][0]);
     A *= inversesqrt(V * dot(A, A)) / ANISOTROPIC_FILTERING_QUALITY;
-    A = signMul(max(vec2(0.0), abs(A)), A) * atlasTexelSize * quadSize;
+    A = signMul(max(vec2(0.0), abs(A)), A) * albedoTexelSize * quadSize;
     return vec3(A, l);
 }
 
@@ -151,8 +151,8 @@ mat3 calcTbnMatrix(vec2 dCoordDX, vec2 dCoordDY, vec3 position, out vec2 texture
         );
     }
 
-    vec2 perPixelParallax(
-        vec2 coord, vec3 viewPos, mat3 tbnMatrix, vec2 textureScale, vec2 albedoTexSize, vec2 atlasTexelSize, vec4 coordRange,
+    vec2 voxelParallax(
+        vec2 coord, vec3 viewPos, mat3 tbnMatrix, vec2 textureScale, vec2 albedoTexSize, vec2 albedoTexelSize, vec4 coordRange,
         inout vec3 parallaxTexNormal, inout float parallaxOffset
     ) {
         vec2 parallaxCoord = coord;
@@ -197,12 +197,12 @@ mat3 calcTbnMatrix(vec2 dCoordDX, vec2 dCoordDY, vec3 position, out vec2 texture
                     break;
                 }
             }
-            parallaxCoord = (sampleTexel + basicTexel + vec2(0.5)) * atlasTexelSize;
+            parallaxCoord = (sampleTexel + basicTexel + vec2(0.5)) * albedoTexelSize;
         }
         return parallaxCoord;
     }
 
-    vec2 calculateParallax(
+    vec2 commonParallax(
         vec2 coord, vec3 viewPos, mat3 tbnMatrix, vec2 textureScale, vec4 coordRange, vec2 quadSize, vec2 albedoTexSize, vec2 albedoTexelSize, inout float parallaxOffset
     ) {
         vec3 parallaxCoord = vec3(coord, 1.0);
