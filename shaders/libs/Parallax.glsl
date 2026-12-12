@@ -243,7 +243,6 @@ mat3 calcTbnMatrix(vec2 dCoordDX, vec2 dCoordDY, vec3 position, out vec2 texture
             ivec2 dirSigned = (floatBitsToInt(stepDir.xy) >> 31) * 2 + 1;
             vec2 nextLength = (dirSigned * (0.5 - origin) + 0.5) * stepLength;
             float minLength = 0.0;
-            float eps = 0.00001 / textureScale.x;
 
             for (int i = 0; i < PARALLAX_QUALITY; i++) {
                 // origin = vec3(a, b, c);
@@ -277,7 +276,7 @@ mat3 calcTbnMatrix(vec2 dCoordDX, vec2 dCoordDY, vec3 position, out vec2 texture
                     );
                     float revY = 1.0 / hitCheck.y;
                     float possibleHit = -1.0;
-                    if (abs(hitCheck.x * revY) < eps) {
+                    if (abs(hitCheck.x * hitCheck.z * revY) < 1e-6) {
                         possibleHit = -hitCheck.z * revY - hitCheck.z * hitCheck.z * hitCheck.x * (revY * revY * revY) - minLength;
                     } else {
                         float delta = hitCheck.y * hitCheck.y - 4.0 * hitCheck.x * hitCheck.z;
