@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+### Added
+
+- Added smooth voxel parallax, will apply when `Voxel Parallax` and `Smooth Parallax` are both enabled;
+  - Will provide analytic hit result with smooth look, does **NOT** work well on high resolution textures;
+
+### Changed
+
+- Enabled `Texture > Parallax > Voxel Parallax` by default;
+
 ## [1.3.0] - 2026-12-09
 
 ### Added
