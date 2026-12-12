@@ -201,7 +201,7 @@ mat3 calcTbnMatrix(vec2 dCoordDX, vec2 dCoordDY, vec3 position, out vec2 texture
                 ivec2 nextPixel = (floatBitsToInt(vec2(rayLength) - nextLength) >> 31) + 1;
                 nextLength += nextPixel * stepLength;
                 sampleTexel += nextPixel * dirSigned;
-                sampleTexel = sampleTexel % tileSize;
+                sampleTexel -= ivec2(greaterThanEqual(uvec2(sampleTexel), uvec2(tileSize))) * tileSize * dirSigned;
                 sampleHeight = texelFetch(normals, sampleTexel + basicTexel, 0).a;
                 sampleHeight += clamp(1.0 - sampleHeight * 1e+10, 0.0, 1.0);
                 sampleHeight = 1.0 - sampleHeight;
@@ -228,9 +228,9 @@ mat3 calcTbnMatrix(vec2 dCoordDX, vec2 dCoordDY, vec3 position, out vec2 texture
         ivec2 tileSize = ivec2(round(coordRange.zw * albedoTexSize));
         ivec2 maxTexel = basicTexel + tileSize;
         ivec2 sampleTexel = ivec2(floor(coord));
+        sampleTexel += ivec2(lessThan(sampleTexel, basicTexel)) * tileSize;
+        vec4 heights = heightGather(normals, sampleTexel, tileSize, maxTexel);
         sampleTexel -= basicTexel;
-        sampleTexel = sampleTexel % tileSize;
-        vec4 heights = heightGather(normals, sampleTexel + basicTexel, tileSize, maxTexel);
 
         if (any(lessThan(heights, vec4(1.0)))) {
             vec3 stepDir = viewPos * tbnMatrix;
@@ -266,34 +266,35 @@ mat3 calcTbnMatrix(vec2 dCoordDX, vec2 dCoordDY, vec3 position, out vec2 texture
                 // m*a + dm*r + n*b + en*r + k*ab + kare + krdb + krdre + l - c - rf = 0
                 // kder^2 + dm*r + en*r + kare + krdb - rf + k*ab + m*a + n*b + l - c = 0
                 // (kde)r^2 + (dm+en+kae+kdb-f)*r + k*ab + m*a + n*b + l - c = 0
-                vec4 surface = vec4(heights.z - heights.w, heights.x - heights.w, heights.y - heights.x - heights.z + heights.w, heights.w);
-                vec3 hitCheck = vec3(
-                    surface.z * stepDir.x * stepDir.y,
-                    stepDir.x * surface.x + stepDir.y * surface.y + surface.z * (origin.x * stepDir.y + origin.y * stepDir.x) - stepDir.z,
-                    surface.z * origin.x * origin.y + surface.x * origin.x + surface.y * origin.y + surface.w - 1.0
-                );
                 float rayLength = min(nextLength.x, nextLength.y);
-                if (abs(hitCheck.x / hitCheck.y) < eps) {
-                    float possibleHit = -hitCheck.z / hitCheck.y - hitCheck.z * hitCheck.z * hitCheck.x / (hitCheck.y * hitCheck.y * hitCheck.y) - minLength;
+                float maxHeight = 1.0 + stepDir.z * rayLength;
+                if (max(max(heights.x, heights.y), max(heights.z, heights.w)) > maxHeight) {
+                    vec4 surface = vec4(heights.z - heights.w, heights.x - heights.w, heights.y - heights.x - heights.z + heights.w, heights.w);
+                    vec3 hitCheck = vec3(
+                        surface.z * stepDir.x * stepDir.y,
+                        stepDir.x * surface.x + stepDir.y * surface.y + surface.z * (origin.x * stepDir.y + origin.y * stepDir.x) - stepDir.z,
+                        surface.z * origin.x * origin.y + surface.x * origin.x + surface.y * origin.y + surface.w - 1.0
+                    );
+                    float revY = 1.0 / hitCheck.y;
+                    float possibleHit = -1.0;
+                    if (abs(hitCheck.x * revY) < eps) {
+                        possibleHit = -hitCheck.z * revY - hitCheck.z * hitCheck.z * hitCheck.x * (revY * revY * revY) - minLength;
+                    } else {
+                        float delta = hitCheck.y * hitCheck.y - 4.0 * hitCheck.x * hitCheck.z;
+                        if (delta > 0.0) {
+                            vec2 possibleHits = (sqrt(delta) * vec2(1.0, -1.0) - hitCheck.y) / (2.0 * hitCheck.x) - minLength;
+                            possibleHit = uintBitsToFloat(min(floatBitsToUint(possibleHits.x), floatBitsToUint(possibleHits.y)));
+                        }
+                    }
                     if (floatBitsToUint(possibleHit) < floatBitsToUint(rayLength - minLength)) {
                         minLength = possibleHit + minLength;
                         break;
-                    }
-                } else {
-                    float delta = hitCheck.y * hitCheck.y - 4.0 * hitCheck.x * hitCheck.z;
-                    if (delta > 0.0) {
-                        vec2 possibleHit = (sqrt(delta) * vec2(1.0, -1.0) - hitCheck.y) / (2.0 * hitCheck.x) - minLength;
-                        uint hitLength = min(floatBitsToUint(possibleHit.x), floatBitsToUint(possibleHit.y));
-                        if (hitLength < floatBitsToUint(rayLength - minLength)) {
-                            minLength = uintBitsToFloat(hitLength) + minLength;
-                            break;
-                        }
                     }
                 }
                 ivec2 nextPixel = (floatBitsToInt(vec2(rayLength) - nextLength) >> 31) + 1;
                 nextLength += nextPixel * stepLength;
                 sampleTexel += nextPixel * dirSigned;
-                sampleTexel = sampleTexel % tileSize;
+                sampleTexel -= ivec2(greaterThanEqual(uvec2(sampleTexel), uvec2(tileSize))) * tileSize * dirSigned;
                 heights = heightGather(normals, sampleTexel + basicTexel, tileSize, maxTexel);
                 origin -= nextPixel * dirSigned;
                 minLength = rayLength;
