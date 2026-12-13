@@ -208,7 +208,7 @@ void main() {
                     && parallaxTexNormal.z < 0.5
                 #endif
             ) {
-                #ifdef VOXEL_PARALLAX
+                #if defined VOXEL_PARALLAX && !defined SMOOTH_PARALLAX
                     rawData.normal = tbnMatrix * parallaxTexNormal;
                 #else
                     #ifdef SMOOTH_PARALLAX
