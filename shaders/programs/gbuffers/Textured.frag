@@ -220,9 +220,13 @@ void main() {
                     float parallaxOffset = 0.0;
                     vec3 parallaxTexNormal = vec3(0.0, 0.0, 1.0);
                     #ifdef VOXEL_PARALLAX
-                        texcoord = voxelParallax(
-                            texcoord, viewPos.xyz, tbnMatrix, textureScale, albedoTexSize, albedoTexelSize, fixedCoordRange, parallaxTexNormal, parallaxOffset
-                        );
+                        #ifdef SMOOTH_PARALLAX
+                            texcoord = voxelSmoothParallax(texcoord, viewPos, tbnMatrix, textureScale, albedoTexSize, albedoTexelSize, fixedCoordRange, quadSize, parallaxOffset);
+                        #else
+                            texcoord = voxelParallax(
+                                texcoord, viewPos, tbnMatrix, textureScale, albedoTexSize, albedoTexelSize, fixedCoordRange, parallaxTexNormal, parallaxOffset
+                            );
+                        #endif
                     #else
                         texcoord = commonParallax(texcoord, viewPos.xyz, tbnMatrix, textureScale, fixedCoordRange, quadSize, albedoTexSize, albedoTexelSize, parallaxOffset);
                     #endif
@@ -328,14 +332,14 @@ void main() {
             }
 
             vec2 quadTexelSize = albedoTexelSize * quadSize;
-            #if (defined PARALLAX_BASED_NORMAL) || (defined VOXEL_PARALLAX)
+            #if (defined PARALLAX_BASED_NORMAL) || (defined VOXEL_PARALLAX && !defined SMOOTH_PARALLAX)
                 #if defined ENTITY_PARALLAX && defined PARALLAX
                     if (rawData.parallaxOffset > 0.0
-                        #ifdef VOXEL_PARALLAX
+                        #if defined VOXEL_PARALLAX && !defined SMOOTH_PARALLAX
                             && parallaxTexNormal.z < 0.5
                         #endif
                     ) {
-                        #ifdef VOXEL_PARALLAX
+                        #if defined VOXEL_PARALLAX && !defined SMOOTH_PARALLAX
                             rawData.normal = tbnMatrix * parallaxTexNormal;
                         #else
                             #ifdef SMOOTH_PARALLAX
