@@ -19,6 +19,7 @@
 #extension GL_ARB_gpu_shader5 : enable
 
 layout(location = 0) out vec4 texBuffer3;
+layout(location = 1) out vec4 texBuffer4;
 
 in vec2 texcoord;
 
@@ -79,6 +80,7 @@ void main() {
     float worldDistanceInv = inversesqrt(dot(worldPos, worldPos));
     vec3 waterWorldDir = worldPos * worldDistanceInv;
 
+    texBuffer4 = texelFetch(colortex4, texel, 0);
     float waterViewDepthNoLimit = length(waterViewPos);
     if (waterDepth < solidDepth) {
         bool isTargetWater = gbufferData.materialID == MAT_WATER;
@@ -210,18 +212,21 @@ void main() {
             float NdotL = clamp(dot(worldNormal, shadowDirection) + isTargetParticle, 0.0, 1.0);
             if (NdotL > 0.0) {
                 vec3 shadow = vec3(1.0);
-                vec3 subsurfaceScattering = vec3(float(gbufferData.porosity > 64.5 / 255.0));
+                vec3 subsurfaceScattering = vec3(float(gbufferData.porosity > 64.5 / 255.0)) * (1.0 - gbufferData.metalness) * gbufferData.albedo.rgb * gbufferData.albedo.w * isTargetParticle;
                 singleSampleShadow(
                     waterWorldPos, mat3(gbufferModelViewInverse) * gbufferData.geoNormal, NdotL, gbufferData.smoothness,
                     gbufferData.porosity, gbufferData.lightmap.y, shadow, subsurfaceScattering
                 );
+                texBuffer4.rgb = shadow;
                 shadow *= (1.0 - gbufferData.metalness) * gbufferData.albedo.rgb * gbufferData.albedo.w * isTargetParticle + sunlightSpecular(
                     waterWorldDir, shadowDirection, worldNormal, gbufferData.smoothness * 0.995, NdotL, LdotH, f0, vec3(1.0)
                 ) * airAbsorption(11.4 * gbufferData.smoothness) * clamp(19.0 - gbufferData.smoothness * 20.0, 0.0, 1.0);
-                shadow += subsurfaceScattering * (1.0 - gbufferData.metalness) * gbufferData.albedo.rgb * gbufferData.albedo.w * isTargetParticle;
+                shadow += subsurfaceScattering;
                 #ifdef SHADOW_AND_SKY
                     #ifdef CLOUD_SHADOW
-                        shadow *= cloudShadow(waterWorldPos, shadowDirection);
+                        float cloud = cloudShadow(waterWorldPos, shadowDirection);
+                        shadow *= cloud;
+                        texBuffer4.rgb *= cloud;
                     #endif
                     shadow *= sunColor;
                 #elif defined END_FLASH
@@ -237,4 +242,4 @@ void main() {
     texBuffer3 = solidColor;
 }
 
-/* DRAWBUFFERS:3 */
+/* DRAWBUFFERS:34 */

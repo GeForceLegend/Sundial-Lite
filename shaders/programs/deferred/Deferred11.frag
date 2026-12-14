@@ -19,7 +19,8 @@
 #extension GL_ARB_gpu_shader5 : enable
 
 layout(location = 0) out vec4 texBuffer3;
-layout(location = 1) out uint texBuffer6;
+layout(location = 1) out vec4 texBuffer4;
+layout(location = 2) out uint texBuffer6;
 
 in vec2 texcoord;
 
@@ -110,6 +111,13 @@ const float shadowDistance = 120.0; // [80.0 120.0 160.0 200.0 240.0 280.0 320.0
                 float sampleRadius = noise.y * 1.0 / PCSS_SAMPLES + 1e-6;
                 bool needSubsurfaceScattering = porosity > 64.5 / 255.0;
 
+                // Merging subsurface scattering calculation params to save registers in later loop
+                const float absorptionScale = SUBSURFACE_SCATTERING_STRENGTH / (191.0);
+                float absorptionBeta = -4e+3 * 0.5 * 1.44269502 / max(porosity * absorptionScale * 255.0 - absorptionScale * 64.0, 1e-5) / PCSS_SAMPLES;
+                float fade = clamp(viewLength / 16.0 - shadowDistance / 16.0, 0.0, 1.0);
+                skyLight = skyLight * (1.0 - normalFactor) * NdotL * step(64.5 / 255.0, porosity) * fade;
+                NdotL = NdotL - NdotL * fade;
+
                 float sssRadius = (0.25 + 0.25 / filterRadius) * distortDerivative;
                 float transparentShadow = 1e-6;
                 vec3 transparentShadowColor = vec3(0.0);
@@ -154,14 +162,8 @@ const float shadowDistance = 120.0; // [80.0 120.0 160.0 200.0 240.0 280.0 320.0
 
                 solidShadow *= normalFactor / PCSS_SAMPLES;
                 if (needSubsurfaceScattering && SUBSURFACE_SCATTERING_STRENGTH > 0.0) {
-                    const float absorptionScale = SUBSURFACE_SCATTERING_STRENGTH / (191.0);
-                    float absorptionBeta = -4e+3 * 0.5 * 1.44269502 / max(porosity * absorptionScale * 255.0 - absorptionScale * 64.0, 1e-5) * opticalDepth / PCSS_SAMPLES;
                     float fade = clamp(viewLength / 16.0 - shadowDistance / 16.0, 0.0, 1.0);
-                    subsurfaceScattering *= mix(
-                        exp2(absorptionBeta) * (1.0 - solidShadow) * NdotL,
-                        skyLight * (1.0 - normalFactor) * NdotL * step(64.5 / 255.0, porosity),
-                        fade
-                    );
+                    subsurfaceScattering *= exp2(absorptionBeta * opticalDepth) * (1.0 - solidShadow) * NdotL + skyLight;
                 }
                 shadow *= solidShadow;
             }
@@ -307,6 +309,7 @@ void main() {
         texBuffer6 = floatBitsToUint(depthWithParallax);
     }
     vec3 worldPos = mat3(gbufferModelViewInverse) * viewPosNoPOM;
+    texBuffer4 = vec4(vec3(1.0), texelFetch(colortex4, texel, 0).w);
 
     vec4 finalColor = vec4(vec3(0.0), blendedFrames);
     if (abs(gbufferData.depth) < 1.0) {
@@ -341,7 +344,7 @@ void main() {
                 airAbsorption(11.4 * gbufferData.smoothness) * clamp(19.0 - gbufferData.smoothness * 20.0, 0.0, 1.0);
             vec2 noise = blueNoiseTemporal(texcoord).xy;
             #ifdef SCREEN_SPACE_SHADOW
-                shadow *= screenSpaceShadow(viewPos, dot(worldGeoNormal, shadowDirection), viewLength, gbufferData.porosity, noise, float(depthWithParallax > 1.0));
+                texBuffer4.rgb *= screenSpaceShadow(viewPos, dot(worldGeoNormal, shadowDirection), viewLength, gbufferData.porosity, noise, float(depthWithParallax > 1.0));
             #endif
             #ifdef SHADOW_AND_SKY
                 #ifdef CLOUD_SHADOW
@@ -349,30 +352,31 @@ void main() {
                 #endif
             #endif
             vec3 subsurfaceScattering = vec3(float(gbufferData.porosity > 64.5 / 255.0)) * shadow * shadowDiffuse;
+            subsurfaceScattering *= texBuffer4.rgb;
             shadow *= shadowDiffuse + shadowSpecular;
             #ifdef PCSS
                 percentageCloserSoftShadow(
                     worldPos, worldGeoNormal, NdotL, 1.0 / viewLength, gbufferData.smoothness,
-                    gbufferData.porosity, gbufferData.lightmap.y, noise, shadow, subsurfaceScattering
+                    gbufferData.porosity, gbufferData.lightmap.y, noise, texBuffer4.rgb, subsurfaceScattering
                 );
             #else
                 singleSampleShadow(
                     worldPos, worldGeoNormal, NdotL, gbufferData.smoothness, gbufferData.porosity,
-                    gbufferData.lightmap.y, shadow, subsurfaceScattering
+                    gbufferData.lightmap.y, texBuffer4.rgb, subsurfaceScattering
                 );
             #endif
-            shadow += subsurfaceScattering;
+            shadow = shadow * texBuffer4.rgb + subsurfaceScattering;
             finalColor.rgb += shadow;
         #endif
     }
     else {
         #ifdef SHADOW_AND_SKY
             vec3 worldDir = normalize(worldPos);
-            finalColor.rgb = renderSun(worldDir, sunDirection, vec3(300.0)) + gbufferData.albedo.rgb * 2.0;
+            finalColor.rgb = renderSun(worldDir, sunDirection, vec3(1000.0)) + gbufferData.albedo.rgb * 2.0;
         #endif
     }
 
     texBuffer3 = finalColor;
 }
 
-/* DRAWBUFFERS:36 */
+/* DRAWBUFFERS:346 */

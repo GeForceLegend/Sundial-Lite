@@ -269,7 +269,8 @@ vec4 reflection(GbufferData gbufferData, float depth, vec3 f0, vec3 f82, float f
         else {
             reflectionColor.rgb = vec3(0.0);
             #ifdef SHADOW_AND_SKY
-                reflectionColor.rgb = renderSun(rayDir, sunDirection, vec3(300.0)) * clamp(gbufferData.smoothness * 20.0 - 18.0, 0.0, 1.0);
+                vec3 shadowStrength = texelFetch(colortex4, ivec2(gl_FragCoord.st), 0).rgb;
+                reflectionColor.rgb = shadowStrength * renderSun(rayDir, sunDirection, vec3(1000.0)) * clamp(gbufferData.smoothness * 20.0 - 18.0, 0.0, 1.0);
                 vec3 worldPos = viewToWorldPos(viewPos);
                 vec4 intersectionData = planetIntersectionData(worldPos, rayDir);
                 vec3 atmosphere;

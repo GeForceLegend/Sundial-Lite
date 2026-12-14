@@ -430,7 +430,7 @@ void main() {
 
         vec3 lightColor = vec3(BASIC_LIGHT);
         #ifdef MOD_NIGHT_VISION_COMPAT
-            lightColor += pow(texelFetch(colortex4, ivec2(0), 0).rgb, vec3(2.2)) * NIGHT_VISION_BRIGHTNESS;
+            lightColor += pow(texelFetch(depthtex2, ivec2(0), 0).rgb, vec3(2.2)) * NIGHT_VISION_BRIGHTNESS;
         #else
             lightColor += nightVision * NIGHT_VISION_BRIGHTNESS;
         #endif
