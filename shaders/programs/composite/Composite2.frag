@@ -324,7 +324,6 @@ vec4 reflection(GbufferData gbufferData, float depth, vec3 f0, vec3 f82, float f
                     float atmosphereLength = mix(reflectionColor.w * (1.0 + RF_GROUND_EXTRA_DENSITY * 3.0 * weatherStrength), 1600.0, float(hitSky));
                     reflectionColor.rgb = solidAtmosphereScattering(reflectionColor.rgb, rayDir, skyColorUp, atmosphereLength, gbufferData.lightmap.y);
                 #endif
-                reflectionColor.rgb *= airAbsorption(reflectionColor.w);
             #endif
         }
         else if (isEyeInWater == 1) {
@@ -336,6 +335,7 @@ vec4 reflection(GbufferData gbufferData, float depth, vec3 f0, vec3 f82, float f
         else if (isEyeInWater == 3) {
             reflectionColor.rgb = snowFogTotal(reflectionColor.rgb, skyColorUp, reflectionColor.w, gbufferData.lightmap.y);
         }
+        reflectionColor.rgb *= airAbsorption(reflectionColor.w);
         reflectionColor.rgb = max(vec3(0.0), reflectionColor.rgb * brdfWeight);
         reflectionColor.w = min(2.0, reflectionColor.w * step(gbufferData.smoothness, 0.9975) / far);
     }

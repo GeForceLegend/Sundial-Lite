@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 
 - Enabled `Texture > Parallax > Voxel Parallax` by default;
 - Sun rendering in smooth reflection will consider shadow sample now;
+- Improved blindness/darkness with other fogs;
 
 ## [1.3.0] - 2026-12-09
 

@@ -172,10 +172,10 @@ void main() {
                     float atmosphereDepth = mix(waterDistance * (1.0 + RF_GROUND_EXTRA_DENSITY * 3.0 * weatherStrength), 1600.0, isSky);
                     solidColor.rgb = solidAtmosphereScattering(solidColor.rgb, worldDir, skyColorUp, atmosphereDepth, skyLight);
                 #endif
-                solidColor.rgb *= airAbsorption(waterDistance);
             #endif
             f0 -= 0.04 * float(isTargetWater);
         }
+        solidColor.rgb *= airAbsorption(waterDistance);
         float waterStain = 1.0;
         #if WATER_TYPE == 0
             waterStain = float(!isTargetWater);

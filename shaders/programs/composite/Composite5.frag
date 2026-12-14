@@ -210,7 +210,6 @@ void main() {
                     solidColor.rgb = solidAtmosphereScattering(solidColor.rgb, worldDir, skyColorUp, atmosphereDepth, skyLight);
                 #endif
             #endif
-            solidColor.rgb *= vec3(airAbsorption(waterViewDepth));
         #endif
     }
     else if (isEyeInWater == 1) {
@@ -225,6 +224,7 @@ void main() {
         solidColor.rgb *= vec3(snowFogAbsorption(waterViewDepth));
         solidColor.rgb += snowFogScattering(skyColorUp, waterViewDepth, eyeBrightnessSmooth.y / 240.0);
     }
+    solidColor.rgb *= vec3(airAbsorption(max(1.0, waterViewDepth)));
 
     #if defined SHADOW_AND_SKY || defined END_FLASH
         #ifdef VOLUMETRIC_LIGHT
@@ -235,7 +235,7 @@ void main() {
                 float volumetricFogScattering = 0.0;
                 float airScattering = VL_STRENGTH;
                 if (isEyeInWater == 1) {
-                    absorptionBeta = waterAbsorptionBeta + 0.003;
+                    absorptionBeta += waterAbsorptionBeta;
                     basicWeight *= 10.0 * WATER_VL_STRENGTH;
                     airScattering *= rayleighPhase(LdotV);
                 }
