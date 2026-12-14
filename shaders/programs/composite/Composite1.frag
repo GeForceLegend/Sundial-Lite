@@ -224,9 +224,7 @@ void main() {
                 shadow += subsurfaceScattering;
                 #ifdef SHADOW_AND_SKY
                     #ifdef CLOUD_SHADOW
-                        float cloud = cloudShadow(waterWorldPos, shadowDirection);
-                        shadow *= cloud;
-                        texBuffer4.rgb *= cloud;
+                        shadow *= cloudShadow(waterWorldPos, shadowDirection);
                     #endif
                     shadow *= sunColor;
                 #elif defined END_FLASH
